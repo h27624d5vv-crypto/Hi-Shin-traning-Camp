@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#17221b">
+  <title>Mes séances muscu</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #17221b; background: #f4f6f2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { background: #17221b; color: white; padding: 22px 18px; }
+    main { max-width: 850px; margin: auto; padding: 18px; }
+    h1 { margin: 0; font-size: 1.35rem; }
+    h2 { font-size: 1.15rem; margin-top: 0; }
+    section { background: white; padding: 18px; border-radius: 14px; margin: 16px 0; }
+    input, select, button { font: inherit; padding: 11px; border-radius: 9px; }
+    input, select { border: 1px solid #ccd4cc; width: 100%; background: white; }
+    button { border: 0; background: #2d7048; color: white; cursor: pointer; font-weight: 650; }
+    button.secondary { background: #e8eee9; color: #17221b; }
+    button.delete { background: #a33b32; padding: 7px 10px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+    .exercise { border-top: 1px solid #e6e9e5; padding: 12px 0; }
+    .muted { color: #667168; font-size: .92rem; }
+    .tag { display: inline-block; background: #e8eee9; border-radius: 20px; padding: 4px 9px; font-size: .8rem; }
+    a { color: #23633c; }
+    @media(max-width:550px) { .row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<header><h1>🏋️ Mes séances muscu</h1></header>
+<main>
+  <section>
+    <h2>Créer une séance</h2>
+    <label for="sessionName" class="muted">Nom de la séance</label>
+    <div class="row">
+      <input id="sessionName" placeholder="Ex. Haut du corps">
+      <button onclick="createSession()">Créer la séance</button>
+    </div>
+    <div id="sessions"></div>
+  </section>
+
+  <section>
+    <h2>Enregistrer un entraînement</h2>
+    <label class="muted" for="sessionSelect">Séance effectuée</label>
+    <select id="sessionSelect"></select>
+    <div class="row">
+      <input id="exerciseName" placeholder="Exercice (ex. développé couché)">
+      <input id="weight" type="number" min="0" step="0.5" placeholder="Poids (kg)">
+    </div>
+    <div class="row">
+      <input id="sets" type="number" min="1" placeholder="Séries">
+      <input id="reps" type="number" min="1" placeholder="Répétitions">
+    </div>
+    <button onclick="logWorkout()">Ajouter à mon suivi</button>
+  </section>
+
+  <section>
+    <h2>Historique</h2>
+    <div id="history"></div>
+  </section>
+
+  <section>
+    <h2>Voir le mouvement</h2>
+    <p class="muted">Recherche une démonstration vidéo de l’exercice choisi :</p>
+    <button class="secondary" onclick="showDemo()">Rechercher une vidéo</button>
+    <p id="demo"></p>
+    <p class="muted">Les animations et vidéos pourront être intégrées exercice par exercice dans la version en ligne.</p>
+  </section>
+</main>
+<script>
+  const load = (key) => JSON.parse(localStorage.getItem(key) || "[]");
+  const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+
+  function render() {
+    const sessions = load("sessions");
+    const history = load("history");
+    document.getElementById("sessions").innerHTML = sessions.length
+      ? sessions.map((s, i) => `
+          <div class="exercise">
+            <strong>${escapeHtml(s.name)}</strong>
+            <button class="delete" onclick="removeSession(${i})">Supprimer</button>
+          </div>`).join("")
+      : '<p class="muted">Aucune séance pour le moment.</p>';
+
+    document.getElementById("sessionSelect").innerHTML = sessions.length
+      ? sessions.map(s => `<option>${escapeHtml(s.name)}</option>`).join("")
+      : '<option value="">Crée d’abord une séance</option>';
+
+    document.getElementById("history").innerHTML = history.length
+      ? history.slice().reverse().map(h => `
+          <div class="exercise">
+            <span class="tag">${escapeHtml(h.date)}</span>
+            <p><strong>${escapeHtml(h.session)}</strong> — ${escapeHtml(h.exercise)}</p>
+            <span>${h.sets} séries × ${h.reps} reps · ${h.weight} kg</span>
+          </div>`).join("")
+      : '<p class="muted">Tes entraînements enregistrés apparaîtront ici.</p>';
+  }
+
+  function createSession() {
+    const input = document.getElementById("sessionName");
+    const name = input.value.trim();
+    if (!name) return alert("Saisis un nom de séance.");
+    const sessions = load("sessions");
+    sessions.push({name});
+    save("sessions", sessions);
+    input.value = "";
+    render();
+  }
+
+  function removeSession(index) {
+    const sessions = load("sessions");
+    sessions.splice(index, 1);
+    save("sessions", sessions);
+    render();
+  }
+
+  function logWorkout() {
+    const session = document.getElementById("sessionSelect").value;
+    const exercise = document.getElementById("exerciseName").value.trim();
+    const weight = document.getElementById("weight").value || 0;
+    const sets = document.getElementById("sets").value;
+    const reps = document.getElementById("reps").value;
+    if (!session || !exercise || !sets || !reps) {
+      return alert("Choisis une séance et renseigne l’exercice, les séries et les répétitions.");
+    }
+    const history = load("history");
+    history.push({
+      session, exercise, weight, sets, reps,
+      date: new Date().toLocaleDateString("fr-FR")
+    });
+    save("history", history);
+    document.getElementById("exerciseName").value = "";
+    document.getElementById("weight").value = "";
+    document.getElementById("sets").value = "";
+    document.getElementById("reps").value = "";
+    render();
+  }
+
+  function showDemo() {
+    const exercise = document.getElementById("exerciseName").value.trim();
+    if (!exercise) return alert("Saisis d’abord le nom d’un exercice dans le formulaire.");
+    const url = "https://www.youtube.com/results?search_query=" +
+      encodeURIComponent(exercise + " démonstration exercice musculation");
+    document.getElementById("demo").innerHTML =
+      `<a href="${url}" target="_blank" rel="noopener">Voir les vidéos pour « ${escapeHtml(exercise)} »</a>`;
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, c =>
+      ({ "&":"&", "<":"<", ">":">", '"':""", "'":"&#039;" })[c]);
+  }
+  render();
+</script>
+</body>
+</html>
